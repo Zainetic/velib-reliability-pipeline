@@ -1,0 +1,38 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Environment & secrets
+.env
+*.pem
+*.key
+
+# Local data & warehouse files
+data/
+*.duckdb
+*.duckdb.wal
+
+# Terraform
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*
+infra/*.tfvars
+infra/lambda_build/
+
+# Airflow & dbt
+airflow/logs/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+
+# OS / editors
+.DS_Store
+Thumbs.db

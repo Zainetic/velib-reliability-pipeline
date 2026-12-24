@@ -1,0 +1,66 @@
+# AGENTS.md — Vélib’ Station Reliability Pipeline
+
+## Project Goal
+Answer one core question:
+
+> **Where and when do Vélib’ riders find no bike, or no free dock, and which stations should be prioritised?**
+
+Every architecture, modeling, and analysis choice must serve this question. Prefer simple, well-reasoned solutions that the author can explain and defend in a data engineering / data analyst interview.
+
+## Owner Context
+- Software engineer (2+ years Java / FinTech), M2 student in FinTech & Data Science.
+- Familiar with: Python, SQL, dbt, Snowflake, DuckDB, Docker, GitHub Actions, Power BI.
+- New to: **Airflow** and **AWS** — explain concepts and trade-offs clearly as we go.
+
+## Engineering Rules
+- **Idempotent:** rerunning any task or date range yields the same result.
+- **Unique grain:** one row per station per feed timestamp.
+- **Time handling:** store UTC, analyse in `Europe/Paris`, handle daylight saving correctly.
+- **Gaps:** record missing intervals explicitly; never forward-fill availability to hide them.
+- **Stale data:** flag stations whose `last_reported` is old, with a configurable threshold.
+- **Schema changes:** fail loudly on missing or renamed fields (never swallow drift silently).
+- **Incremental loads:** process only new files, with a documented command to rebuild everything from raw.
+- **Monitoring:** alert if collection stops or data goes stale.
+- **No unnecessary complexity:** no Spark, Kafka, or Kubernetes.
+
+## Metric & Analysis Rules
+- **Empty rate:** share of observed, renting stations' snapshots with zero bikes (also report mechanical and electric separately).
+- **Full rate:** share of observed, returning stations' snapshots with zero free docks.
+- **Rush hours:** weekdays 07:00–10:00 and 17:00–20:00 (`Europe/Paris`), configurable.
+- **Coverage:** share of expected snapshots actually collected; exclude stations/periods below minimum coverage from rankings and disclose exclusions.
+- Exclude stations that are not installed or not operating.
+- Never assume `num_bikes_available + num_docks_available == capacity` — verified false for 50.7% of stations in live feed inspection.
+- Flag public holidays and Paris (Zone C) school holidays; analyse holiday and normal weekdays separately.
+- Weather findings are associations, not causation; state sample size supporting each finding.
+- Bike count deltas between snapshots mix rider trips and rebalancing trucks — never present them as demand.
+- **Never invent or estimate results:** every number in the README, findings, or CV must trace to a reproducible query or log in the repo.
+
+## Cost, Security & Data Licensing
+- Check current pricing and free-tier terms, provide a monthly estimate, and get explicit approval before creating any AWS resource.
+- Set an AWS Budget alert first.
+- Least-privilege IAM (scoped to `eu-west-3` and `velib-reliability-*` resources), private S3 bucket, no secrets in Git, maintain `.env.example`.
+- Keep IaC minimal (Terraform) and maintain a teardown script.
+- Attribute all data sources in README and dashboard:
+  - Vélib’ Métropole GBFS — **ODbL**
+  - Open-Meteo (non-commercial free tier, `< 10,000` req/day) — **CC-BY 4.0**
+  - French public holidays (`calendrier.api.gouv.fr`) & Paris school holidays (`data.education.gouv.fr`) — **Licence Ouverte**
+
+## Collaboration Workflow
+- Inspect real API responses before writing any schema; never assume field names or types from memory.
+- Check current official docs and pin library/provider/runtime versions.
+- Make small changes and explain the reason for each decision; commit in small, clear steps.
+- Run code and tests directly and show real output; if something fails or is untested, state it clearly.
+- Keep `DECISIONS.md` updated with choices and trade-offs.
+- Stop at the end of each phase, show evidence it works, ask **three interview-style questions** (and review answers), and wait for go-ahead before starting the next phase.
+
+## Phase Progress
+
+| Phase | Scope | Status | Exit Criteria |
+|---|---|---|---|
+| **0. Repo Init** | Git, `uv` env, `pyproject.toml`, `AGENTS.md`, `DECISIONS.md`, `.gitignore`, `.env.example` | **Done** | Clean repo initialized and committed |
+| **1. Collect first** | Inspect feeds, AWS cost estimate & approval, Budget alert, IAM user, Terraform + Lambda + EventBridge Scheduler + S3 + CloudWatch/SNS alerts | **In progress** (feed inspection & cost estimate ready; awaiting AWS account, budget & cost approval) | Files arriving in S3 every 5 min for several hours with no unexplained gaps |
+| **2. Model** | Incremental S3 → DuckDB loader + rebuild CLI, dbt staging/intermediate/marts (`dim_station`, `dim_date`, `fct_station_availability`), tests | Pending | Row counts reconcile with raw files; all tests pass |
+| **3. Orchestrate** | Local Airflow (`LocalExecutor` + Postgres in Docker Compose), Open-Meteo + holiday extraction, retries, backfill, catch-up | Pending | Stop/restart/rerun date range produces zero duplicates and preserves gaps |
+| **4. Harden** | Coverage & freshness checks, threshold alerting, pytest drift/failure tests, Ruff, GitHub Actions CI | Pending | Deliberately bad inputs caught automatically |
+| **5. Analyse** | Analytical marts, Parquet exports, 5-page Power BI dashboard | Pending | All dashboard pages render from exported marts with coverage exclusions disclosed |
+| **6. Communicate** | README with architecture diagram & setup, one-page findings summary + 3 recommendations | Pending | Every reported number maps to a repo query or log |
