@@ -1,0 +1,5 @@
+# Copy to infra/terraform.tfvars (gitignored) and fill in real values.
+aws_profile = "velib"
+aws_region  = "eu-north-1"
+bucket_name = "velib-reliability-raw-<your-account-id>"
+alert_email = "you@example.com"
