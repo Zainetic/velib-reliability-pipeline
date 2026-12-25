@@ -7,7 +7,7 @@ Architecture and modeling choices, alternatives considered, and trade-offs.
 ## ADR-001: Architecture Stack & Proportionate Scope
 - **Date:** 2026-12-25
 - **Status:** Accepted
-- **Decision:** Use EventBridge Scheduler → AWS Lambda (ARM64 Python 3.13) → S3 (`eu-west-3`) → local Apache Airflow (`LocalExecutor` + Postgres in Docker Compose) → DuckDB → dbt → exported Parquet marts → Power BI.
+- **Decision:** Use EventBridge Scheduler → AWS Lambda (ARM64 Python 3.13) → S3 (`eu-north-1`) → local Apache Airflow (`LocalExecutor` + Postgres in Docker Compose) → DuckDB → dbt → exported Parquet marts → Power BI.
 - **Alternatives considered:** Spark, Kafka, Kubernetes, cloud warehouse (Snowflake/BigQuery), managed Airflow (MWAA).
 - **Rationale:** Expected volume is ~1,526 stations × 288 snapshots/day ≈ 440k rows/day (~9.5k S3 PUTs/month, ~0.32 GB/month gzipped). Distributed streaming/compute adds cost and operational overhead with zero analytical benefit. DuckDB handles millions of rows locally in sub-second queries; exporting marts to Parquet avoids Power BI ODBC driver friction. EventBridge Scheduler is used over legacy EventBridge Rules for its permanent 14M/month free tier and cleaner IAM.
 - **Trade-off:** Local Airflow only runs when the laptop is on, so cloud collection must remain decoupled in Lambda/S3 and Airflow must catch up cleanly without duplicating data.
@@ -41,6 +41,7 @@ Architecture and modeling choices, alternatives considered, and trade-offs.
      - `station_id` is an integer while `stationCode` is a string.
      - **Capacity mismatch confirmed:** 773 of 1,526 stations (**50.7%**) had `num_bikes_available + num_docks_available != capacity` (758 less than capacity, 15 greater than capacity). Never assume bikes + docks == capacity.
      - **Staleness distribution at 2026-12-24T23:41:22Z:** `last_reported` age was `min=2546s (~42 min)`, `p50=2680s (~45 min)`, `p95=3077s (~51 min)`, `max=184,221,124s (~5.8 yr)`; 30 stations >1h, 24 stations >24h. A naive 15-minute threshold would falsely flag 100% of stations. `STALE_THRESHOLD_MINUTES` is provisionally set to `120` pending multi-hour Phase 1 observation.
+     - **Phase 1 ~2.5-hour audit (2026-12-25, 31 `station_status` files, 47,306 rows, 46,996 installed rows):** `last_reported` follows an **hourly sawtooth heartbeat** resetting shortly after `:00Z` (`p50` drops from `~60.5–60.9 min` at `:00Z` to `~5.5–6.0 min` at `:05Z`, climbing +5 min per snapshot). For installed stations (`is_installed == 1`): `min=3.5m`, `p10=9.2m`, `p25=16.9m`, `p50=30.4m`, `p75=49.6m`, `p90=59.3m`, `p95=61.6m`, `p99=861.9m`, `max=3,071,716.0m`; share above threshold drops sharply from `8.03%` (`>60m`) to `1.12%` (`>90m`), `1.11%` (`>120m`), and `0.99%` (`>24h`). 1,499/1,526 stations (98.2%) updated `last_reported` at least once; 27 never changed. `bikes + docks != capacity` averaged `46.9%` (`min=46.5%`, `max=47.5%`). Keeping `STALE_THRESHOLD_MINUTES=120` configurable and will re-verify after a full daytime cycle.
      - **License:** ODbL (attribution required in README and Power BI).
   2. **Open-Meteo (`api.open-meteo.com/v1/forecast`):**
      - Requested `temperature_2m`, `precipitation`, `rain`, `wind_speed_10m`, `weather_code` for Paris (`48.8566, 2.3522`) with `timezone=UTC`. Returns ISO 8601 hourly arrays with explicit `hourly_units`.
@@ -50,3 +51,25 @@ Architecture and modeling choices, alternatives considered, and trade-offs.
   4. **Paris School Holidays (`data.education.gouv.fr`, dataset `fr-en-calendrier-scolaire`, `zones="Zone C"` and `location="Paris"`):**
      - `start_date` and `end_date` are UTC timestamps representing **Paris local midnight** (e.g., `2017-10-20T22:00:00+00:00` in CEST summer time, `2017-11-05T23:00:00+00:00` in CET winter time). **Must convert to `Europe/Paris` before extracting calendar dates**, otherwise dates shift by 1 day.
      - **License:** Licence Ouverte.
+
+## ADR-005: AWS Region — `eu-north-1` (Stockholm)
+- **Date:** 2026-12-25
+- **Status:** Accepted
+- **Decision:** Deploy all Phase 1 AWS resources in `eu-north-1` (Europe / Stockholm) instead of `eu-west-3` (Europe / Paris).
+- **Alternatives considered:** Upgrading off the AWS Free Plan to unlock `eu-west-3`.
+- **Rationale:** The new AWS Free Plan account is locked to `eu-north-1` (changing regions requires upgrading off the Free Plan). Lambda/S3 pricing in `eu-north-1` is equal to or slightly lower than `eu-west-3`, well within the approved ~\$0.06–\$0.08/month estimate, and keeps data inside the EU.
+- **Trade-off:** Slightly higher network latency from Paris (~30–40 ms) than `eu-west-3`, which is completely negligible for a 5-minute batch HTTP fetch.
+
+## ADR-006: Collector Schedule, S3 Layout, Raw Immutability & Stale-Feed Alerting
+- **Date:** 2026-12-25
+- **Status:** Accepted
+- **Decision:**
+  - Two aligned EventBridge Scheduler crons targeting one ARM64 Python 3.13 Lambda (`velib-reliability-collector`): `cron(0/5 * * * ? *)` for `station_status` and `cron(0 * * * ? *)` for `station_information`, both in UTC with `flexible_time_window = OFF`.
+  - S3 object key layout: `raw/{feed}/dt={YYYY-MM-DD}/{feed}_{YYYYMMDDTHHMMSSZ}.json.gz`, using UTC `lastUpdatedOther`. Hive-partitioned by UTC date and naturally idempotent per `(feed, lastUpdatedOther)`.
+  - Store raw JSON bytes unchanged, gzip-compressed (`ContentType=application/json`, `ContentEncoding=gzip`), with collector diagnostics (`fetched_at_utc`, `feed_last_updated`, `feed_age_seconds`, `station_count`, `raw_bytes`, `gzip_bytes`, `source_url`) stored in S3 object user metadata.
+  - Validate schema structure strictly and fail loudly (`SchemaValidationError`) before writing to S3 if required fields are missing or malformed.
+  - If `fetched_at - lastUpdatedOther > MAX_FEED_AGE_SECONDS` (default `900` s), **still archive the raw snapshot to S3** for evidence and then raise `StaleFeedError` so the Lambda `Errors` CloudWatch alarm notifies via SNS at \$0 extra custom-metric cost.
+  - Configure the `Invocations < 1` alarm (15-min period) with `treat_missing_data = "breaching"` so complete scheduler stoppage triggers `ALARM` rather than silently sitting in `INSUFFICIENT_DATA`.
+- **Alternatives considered:** Separate Lambdas per feed, wrapper envelope JSON modifying raw payloads, custom CloudWatch metrics for feed age.
+- **Rationale:** One parameterized Lambda avoids duplicate deployment/alarm overhead. Keeping raw JSON bytes untouched guarantees exact replayability. Reusing Lambda's built-in `Errors` metric avoids custom CloudWatch metric charges (\$0.30/metric/mo).
+- **Trade-off:** A stale upstream feed shows up as a Lambda error alongside HTTP/schema errors; CloudWatch Logs' structured JSON output distinguishes `StaleFeedError` from `SchemaValidationError` and fetch failures.
