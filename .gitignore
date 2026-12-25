@@ -36,3 +36,5 @@ dbt/dbt_packages/
 # OS / editors
 .DS_Store
 Thumbs.db
+
+docs/

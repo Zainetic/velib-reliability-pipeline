@@ -51,14 +51,25 @@ Every architecture, modeling, and analysis choice must serve this question. Pref
 - Make small changes and explain the reason for each decision; commit in small, clear steps.
 - Run code and tests directly and show real output; if something fails or is untested, state it clearly.
 - Keep `DECISIONS.md` updated with choices and trade-offs.
-- Stop at the end of each phase, show evidence it works, ask **three interview-style questions** (and review answers), and wait for go-ahead before starting the next phase.
+- At the end of each phase, silently append three interview-style questions (on what was built in that phase) to `docs/interview_prep.md` for a full mock-interview review after Phase 6; still stop at the end of each phase, show evidence it works, and wait for go-ahead before starting the next phase.
+
+## Git & Pull Request Workflow (All Phases)
+1. **Branch per phase:** Before starting any new phase, pull the latest `main` and create a fresh feature branch named `feat/phase-<N>-<short-slug>` (e.g., `feat/phase-2-duckdb-dbt`). Keep commits small and clean.
+2. **Pre-push hygiene & privacy check:** Before pushing a phase branch, verify that no secrets or sensitive files are tracked (`.env`, `infra/terraform.tfvars`, `*.tfstate*`, `.venv`, local `.duckdb` files). Also scrub personal details (email addresses, 12-digit AWS account IDs, local user paths) from all commit messages and PR descriptions since this is a public portfolio repo.
+3. **Automatic PR preparation at the end of each phase:** Once a phase's exit criteria are verified with real output:
+   - Push the branch to `origin`.
+   - If GitHub CLI (`gh`) is installed and authenticated, open a PR into `main` automatically (`gh pr create`). Otherwise, output the ready-to-paste PR title and Markdown description.
+   - Use this exact PR format:
+     - **Title:** `feat(phase-<N>): <concise summary>`
+     - **Sections:** `## Summary`, `## What Changed`, `## Key Findings / Decisions`, `## Verification` (real test/command outputs, scrubbed of secrets/account IDs), and `## Next Steps`.
+4. **Pause before merging:** Never merge to `main` autonomously. Wait for the owner to review and merge the PR on GitHub, then switch back to `main`, pull, and branch for the next phase.
 
 ## Phase Progress
 
 | Phase | Scope | Status | Exit Criteria |
 |---|---|---|---|
 | **0. Repo Init** | Git, `uv` env, `pyproject.toml`, `AGENTS.md`, `DECISIONS.md`, `.gitignore`, `.env.example` | **Done** | Clean repo initialized and committed |
-| **1. Collect first** | Inspect feeds, AWS cost estimate & approval, Budget alert, IAM user, Terraform + Lambda + EventBridge Scheduler + S3 + CloudWatch/SNS alerts | **In progress** (deploying Lambda collector, EventBridge Scheduler, S3 & CloudWatch/SNS alerts in `eu-north-1`) | Files arriving in S3 every 5 min for several hours with no unexplained gaps |
+| **1. Collect first** | Inspect feeds, AWS cost estimate & approval, Budget alert, IAM user, Terraform + Lambda + EventBridge Scheduler + S3 + CloudWatch/SNS alerts | **Done** (2.5h clean collection verified, controlled failure drill run, `last_reported` audited) | Files arriving in S3 every 5 min for several hours with no unexplained gaps |
 | **2. Model** | Incremental S3 → DuckDB loader + rebuild CLI, dbt staging/intermediate/marts (`dim_station`, `dim_date`, `fct_station_availability`), tests | Pending | Row counts reconcile with raw files; all tests pass |
 | **3. Orchestrate** | Local Airflow (`LocalExecutor` + Postgres in Docker Compose), Open-Meteo + holiday extraction, retries, backfill, catch-up | Pending | Stop/restart/rerun date range produces zero duplicates and preserves gaps |
 | **4. Harden** | Coverage & freshness checks, threshold alerting, pytest drift/failure tests, Ruff, GitHub Actions CI | Pending | Deliberately bad inputs caught automatically |
