@@ -38,7 +38,7 @@ Every architecture, modeling, and analysis choice must serve this question. Pref
 ## Cost, Security & Data Licensing
 - Check current pricing and free-tier terms, provide a monthly estimate, and get explicit approval before creating any AWS resource.
 - Set an AWS Budget alert first.
-- Least-privilege IAM (scoped to `eu-west-3` and `velib-reliability-*` resources), private S3 bucket, no secrets in Git, maintain `.env.example`.
+- Least-privilege IAM (scoped to `eu-north-1` and `velib-reliability-*` resources), private S3 bucket, no secrets in Git, maintain `.env.example`.
 - Keep IaC minimal (Terraform) and maintain a teardown script.
 - Attribute all data sources in README and dashboard:
   - Vélib’ Métropole GBFS — **ODbL**
@@ -58,7 +58,7 @@ Every architecture, modeling, and analysis choice must serve this question. Pref
 | Phase | Scope | Status | Exit Criteria |
 |---|---|---|---|
 | **0. Repo Init** | Git, `uv` env, `pyproject.toml`, `AGENTS.md`, `DECISIONS.md`, `.gitignore`, `.env.example` | **Done** | Clean repo initialized and committed |
-| **1. Collect first** | Inspect feeds, AWS cost estimate & approval, Budget alert, IAM user, Terraform + Lambda + EventBridge Scheduler + S3 + CloudWatch/SNS alerts | **In progress** (feed inspection & cost estimate ready; awaiting AWS account, budget & cost approval) | Files arriving in S3 every 5 min for several hours with no unexplained gaps |
+| **1. Collect first** | Inspect feeds, AWS cost estimate & approval, Budget alert, IAM user, Terraform + Lambda + EventBridge Scheduler + S3 + CloudWatch/SNS alerts | **In progress** (deploying Lambda collector, EventBridge Scheduler, S3 & CloudWatch/SNS alerts in `eu-north-1`) | Files arriving in S3 every 5 min for several hours with no unexplained gaps |
 | **2. Model** | Incremental S3 → DuckDB loader + rebuild CLI, dbt staging/intermediate/marts (`dim_station`, `dim_date`, `fct_station_availability`), tests | Pending | Row counts reconcile with raw files; all tests pass |
 | **3. Orchestrate** | Local Airflow (`LocalExecutor` + Postgres in Docker Compose), Open-Meteo + holiday extraction, retries, backfill, catch-up | Pending | Stop/restart/rerun date range produces zero duplicates and preserves gaps |
 | **4. Harden** | Coverage & freshness checks, threshold alerting, pytest drift/failure tests, Ruff, GitHub Actions CI | Pending | Deliberately bad inputs caught automatically |
