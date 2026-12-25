@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: int_expected_intervals
+    description: "Complete 5-minute UTC spine across observed collection range; missing intervals are explicit rows with is_observed = false."
+    columns:
+      - name: slot_utc
+        data_tests:
+          - unique
+          - not_null
+      - name: is_observed
+        data_tests:
+          - not_null
+
+  - name: int_station_availability_enriched
+    description: "Station availability snapshots enriched as-of with station metadata, staleness flags, capacity mismatch indicators, and Paris rush-hour flags."
+    columns:
+      - name: station_id
+        data_tests:
+          - not_null
+      - name: feed_last_updated_utc
+        data_tests:
+          - not_null
+      - name: snapshot_slot_utc
+        data_tests:
+          - not_null
+      - name: is_stale
+        data_tests:
+          - not_null
+      - name: bike_type_sum_matches
+        data_tests:
+          - not_null

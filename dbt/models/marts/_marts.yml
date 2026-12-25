@@ -1,0 +1,86 @@
+version: 2
+
+models:
+  - name: dim_station
+    description: "One row per Vélib’ station with latest metadata and observed capacity change tracking."
+    columns:
+      - name: station_id
+        data_tests:
+          - unique
+          - not_null
+      - name: station_code
+        data_tests:
+          - not_null
+      - name: station_name
+        data_tests:
+          - not_null
+      - name: lat
+        data_tests:
+          - not_null
+      - name: lon
+        data_tests:
+          - not_null
+      - name: capacity
+        data_tests:
+          - not_null
+
+  - name: dim_date
+    description: "Calendar dimension in Europe/Paris including DST offset and transition day flags (holidays added in Phase 3)."
+    columns:
+      - name: date_paris
+        data_tests:
+          - unique
+          - not_null
+      - name: day_of_week_iso
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7]
+      - name: utc_offset_hours_noon
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+      - name: is_dst_paris
+        data_tests:
+          - not_null
+      - name: is_dst_transition_day
+        data_tests:
+          - not_null
+
+  - name: fct_station_availability
+    description: "Core availability fact table at grain (station_id, feed_last_updated_utc). Preserves all raw observations; empty/full flags are NULL when station is not installed or not renting/returning."
+    columns:
+      - name: availability_key
+        data_tests:
+          - unique
+          - not_null
+      - name: station_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_station')
+                field: station_id
+      - name: snapshot_date_paris
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_paris
+      - name: snapshot_slot_utc
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_expected_intervals')
+                field: slot_utc
+      - name: feed_last_updated_utc
+        data_tests:
+          - not_null
+      - name: is_stale
+        data_tests:
+          - not_null

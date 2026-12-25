@@ -1,0 +1,40 @@
+version: 2
+
+sources:
+  - name: raw
+    description: "Validated raw Vélib’ Métropole GBFS snapshots loaded from S3."
+    schema: raw
+    tables:
+      - name: ingestion_manifest
+        description: "One row per gzipped S3 object loaded into DuckDB."
+        columns:
+          - name: s3_key
+            data_tests:
+              - unique
+              - not_null
+          - name: feed_name
+            data_tests:
+              - not_null
+          - name: row_count
+            data_tests:
+              - not_null
+
+      - name: station_status
+        description: "Raw Vélib’ station_status snapshots (grain: feed_last_updated_utc, station_id)."
+        columns:
+          - name: feed_last_updated_utc
+            data_tests:
+              - not_null
+          - name: station_id
+            data_tests:
+              - not_null
+
+      - name: station_information
+        description: "Raw Vélib’ station_information snapshots (grain: feed_last_updated_utc, station_id)."
+        columns:
+          - name: feed_last_updated_utc
+            data_tests:
+              - not_null
+          - name: station_id
+            data_tests:
+              - not_null
