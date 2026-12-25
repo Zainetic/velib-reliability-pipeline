@@ -70,7 +70,7 @@ Every architecture, modeling, and analysis choice must serve this question. Pref
 |---|---|---|---|
 | **0. Repo Init** | Git, `uv` env, `pyproject.toml`, `AGENTS.md`, `DECISIONS.md`, `.gitignore`, `.env.example` | **Done** | Clean repo initialized and committed |
 | **1. Collect first** | Inspect feeds, AWS cost estimate & approval, Budget alert, IAM user, Terraform + Lambda + EventBridge Scheduler + S3 + CloudWatch/SNS alerts | **Done** (2.5h clean collection verified, controlled failure drill run, `last_reported` audited) | Files arriving in S3 every 5 min for several hours with no unexplained gaps |
-| **2. Model** | Incremental S3 → DuckDB loader + rebuild CLI, dbt staging/intermediate/marts (`dim_station`, `dim_date`, `fct_station_availability`), tests | Pending | Row counts reconcile with raw files; all tests pass |
+| **2. Model** | Incremental S3 → DuckDB loader + rebuild CLI, dbt staging/intermediate/marts (`dim_station`, `dim_date`, `fct_station_availability`), tests | **Done** (40 S3 files / 54,936 status rows reconciled; 69/69 dbt checks & 24/24 pytest pass) | Row counts reconcile with raw files; all tests pass |
 | **3. Orchestrate** | Local Airflow (`LocalExecutor` + Postgres in Docker Compose), Open-Meteo + holiday extraction, retries, backfill, catch-up | Pending | Stop/restart/rerun date range produces zero duplicates and preserves gaps |
 | **4. Harden** | Coverage & freshness checks, threshold alerting, pytest drift/failure tests, Ruff, GitHub Actions CI | Pending | Deliberately bad inputs caught automatically |
 | **5. Analyse** | Analytical marts, Parquet exports, 5-page Power BI dashboard | Pending | All dashboard pages render from exported marts with coverage exclusions disclosed |

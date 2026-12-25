@@ -1,0 +1,58 @@
+version: 2
+
+models:
+  - name: stg_station_status
+    description: "Cleaned station availability snapshots with Europe/Paris timestamps and 5-minute UTC slot alignment."
+    columns:
+      - name: feed_last_updated_utc
+        data_tests:
+          - not_null
+      - name: snapshot_slot_utc
+        data_tests:
+          - not_null
+      - name: station_id
+        data_tests:
+          - not_null
+      - name: num_bikes_available
+        data_tests:
+          - not_null
+      - name: num_mechanical_available
+        data_tests:
+          - not_null
+      - name: num_ebike_available
+        data_tests:
+          - not_null
+      - name: num_docks_available
+        data_tests:
+          - not_null
+      - name: is_installed
+        data_tests:
+          - not_null
+      - name: is_renting
+        data_tests:
+          - not_null
+      - name: is_returning
+        data_tests:
+          - not_null
+      - name: is_operating
+        data_tests:
+          - not_null
+      - name: last_reported_age_seconds
+        data_tests:
+          - not_null
+
+  - name: stg_station_information
+    description: "Cleaned hourly station metadata snapshots."
+    columns:
+      - name: feed_last_updated_utc
+        data_tests:
+          - not_null
+      - name: station_id
+        data_tests:
+          - not_null
+      - name: station_name
+        data_tests:
+          - not_null
+      - name: capacity
+        data_tests:
+          - not_null
