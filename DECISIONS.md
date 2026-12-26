@@ -100,3 +100,19 @@ Architecture and modeling choices, alternatives considered, and trade-offs.
   - **Full 24-hour `last_reported` lag confirmation (`n=435,092` installed rows):** `p50=32.8m`, `p90=57.5m`, `p95=60.0m`, `p99=68.3m`; share above threshold is `>60m: 5.02%`, `>90m: 0.99%`, `>120m: 0.99%`, `>24h: 0.94%`. Confirms `STALE_THRESHOLD_MINUTES=120` sits squarely on the flat plateau separating genuinely stale stations from the hourly reset heartbeat.
 - **Alternatives considered:** CeleryExecutor with Redis, running `dbt-core` in Airflow's main Python env, `BashOperator` shell scripts instead of Task SDK Python tasks.
 - **Rationale:** `LocalExecutor` keeps laptop memory usage modest; isolating dbt eliminates fragile transitive-dependency upgrades whenever Airflow updates.
+
+## ADR-009: Phase 4 Quality Gates, Failure Testing & CI Strategy
+- **Date:** 2026-12-26
+- **Status:** Accepted
+- **Decision:**
+  - **Five automated warehouse quality gates (`velib-check` / `src/velib_pipeline/checks.py`):**
+    1. `raw_to_fact_reconciliation` (manifest sums == raw tables == `fct_station_availability`, `0` duplicate keys)
+    2. `data_freshness` (`MAX(feed_last_updated_utc)` within configurable `MAX_FRESHNESS_MINUTES`, default `180`; auto-skipped during historical Airflow backfills when `target_day < today_utc` so past runs do not falsely fail wall-clock freshness)
+    3. `interval_coverage` (`int_expected_intervals` observed / expected >= `MIN_COVERAGE_PCT`, default `0.80`; logs up to 10 sample missing UTC slots)
+    4. `stale_station_rate` (installed rows stale % <= `MAX_STALE_STATION_PCT`, default `0.15`)
+    5. `station_count_sanity` (`dim_station` and latest snapshot station count >= `MIN_STATION_COUNT`, default `1000`)
+  - **Opt-in SNS alerting:** When any gate fails and `ALERT_SNS_TOPIC_ARN` is configured, `notify_sns_alert` publishes a structured JSON failure report to SNS; CLI exits `1` and Airflow raises `QualityCheckError`.
+  - **Offline end-to-end dbt integration tests (`tests/test_checks_and_failures.py`):** Builds deterministic gzipped GBFS + weather + holiday fixtures into `tmp_path`, runs real `dbt build` (isolated `--target-path`/`--log-path`), verifies all 5 quality gates, and deliberately injects time gaps, stale feeds/stations, duplicate fact rows, station drops, renamed fields, negative counts, bike-type mismatches, and corrupt gzip streams — all caught with zero AWS credentials.
+  - **GitHub Actions CI (`.github/workflows/ci.yml`):** Uses `actions/checkout@v7` and `astral-sh/setup-uv@v10` (Python 3.13, `contents: read`) to run `uv sync --frozen`, `ruff check .`, `ruff format --check .`, `pytest -v`, and `dbt parse` on pushes to `main`/`feat/**` and PRs to `main`.
+- **Alternatives considered:** Third-party data-quality SaaS (Great Expectations / Soda), mocking dbt in CI instead of running real DuckDB builds, running wall-clock freshness checks unconditionally on backfills.
+- **Rationale:** Custom DuckDB checks keep dependencies minimal and directly inspect the exact tables Power BI consumes; running real `dbt build` inside pytest catches SQL/adapter/macro regressions automatically on every PR.
