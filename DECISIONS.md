@@ -86,3 +86,17 @@ Architecture and modeling choices, alternatives considered, and trade-offs.
   - **dbt 1.12 test syntax:** Use `data_tests:` with nested `arguments:` blocks for zero deprecation warnings.
 - **Alternatives considered:** Direct S3 `httpfs` reading from dbt, floor-based 5-min bucketing, filtering non-operating stations out of `fct_station_availability`, hardcoding 2026–2027 holidays in SQL.
 - **Rationale:** Local caching prevents repeated S3 GETs during development/rebuilds and guarantees offline reproducibility; preserving non-operating rows keeps lineage reconciliation exact and enables operational-outage analysis later.
+
+## ADR-008: Phase 3 Airflow 3.4 `LocalExecutor`, Context APIs & DuckDB Concurrency Control
+- **Date:** 2026-12-26
+- **Status:** Accepted
+- **Decision:**
+  - **Airflow 3.4.1 `LocalExecutor` + Postgres 16:** Run `apache/airflow:3.4.1-python3.13` with `api-server`, `dag-processor`, `scheduler`, and `postgres:16` (no Redis, Celery, or Flower). Use Airflow 3's `airflow.sdk` Task SDK (`@dag`, `@task`, `get_current_context`) and `airflow backfill create` CLI.
+  - **Isolated `/opt/dbt-venv` inside Airflow image:** Install `duckdb==2.0.1` + `python-dotenv==1.2.4` + `velib-pipeline` (`--no-deps`) into Airflow's Python (keeping Airflow's bundled `boto3`/`botocore` to satisfy `aiobotocore` pins), and install `dbt-core==1.12.8`, `dbt-duckdb==1.12.0`, and `duckdb==2.0.1` into `/opt/dbt-venv` to avoid `pydantic`/`click` conflicts.
+  - **Single-writer DuckDB protection:** Set `max_active_runs=1` and route all 4 DAG tasks through a 1-slot Airflow pool (`duckdb_single_writer`) created in `airflow-init`.
+  - **`@daily` UTC schedule with `catchup=True`:** Maps each DAG run 1-to-1 to S3 `dt=YYYY-MM-DD` partitions so missed days after laptop downtime catch up cleanly and idempotently.
+  - **French school holiday API quirks (`data.education.gouv.fr`):** Exclude `population="Enseignants"` rows, convert UTC timestamps to `Europe/Paris` before extracting dates (preventing 1-day CET/CEST shifts), treat periods as half-open `[start_date_paris, end_date_paris_exclusive)`, and normalize single-day bridge days where `start_date == end_date` (e.g., `Pont de l'Ascension` `2027-05-07`) to a 1-day interval.
+  - **Open-Meteo endpoint selection:** Use `api.open-meteo.com/v1/forecast` for dates within 60 days and `archive-api.open-meteo.com/v1/archive` for older historical dates.
+  - **Full 24-hour `last_reported` lag confirmation (`n=435,092` installed rows):** `p50=32.8m`, `p90=57.5m`, `p95=60.0m`, `p99=68.3m`; share above threshold is `>60m: 5.02%`, `>90m: 0.99%`, `>120m: 0.99%`, `>24h: 0.94%`. Confirms `STALE_THRESHOLD_MINUTES=120` sits squarely on the flat plateau separating genuinely stale stations from the hourly reset heartbeat.
+- **Alternatives considered:** CeleryExecutor with Redis, running `dbt-core` in Airflow's main Python env, `BashOperator` shell scripts instead of Task SDK Python tasks.
+- **Rationale:** `LocalExecutor` keeps laptop memory usage modest; isolating dbt eliminates fragile transitive-dependency upgrades whenever Airflow updates.
