@@ -352,9 +352,7 @@ def build_open_meteo_url(date_from: date, date_to: date, *, today_utc: date | No
 def build_school_holidays_url(school_years: list[str]) -> str:
     """Build OpenDataSoft v2.1 URL for Paris (Zone C) school holidays."""
     quoted_years = ",".join(f'"{yr}"' for yr in sorted(set(school_years)))
-    where = (
-        f'zones="Zone C" and location="Paris" and annee_scolaire in ({quoted_years})'
-    )
+    where = f'zones="Zone C" and location="Paris" and annee_scolaire in ({quoted_years})'
     params = urllib.parse.urlencode({"where": where, "limit": 100})
     return f"{SCHOOL_HOLIDAYS_URL}?{params}"
 

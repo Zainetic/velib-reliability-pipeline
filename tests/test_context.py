@@ -100,9 +100,7 @@ def test_build_open_meteo_url_switches_to_archive_for_old_dates() -> None:
     )
     assert recent.startswith(OPEN_METEO_FORECAST_URL)
 
-    old = build_open_meteo_url(
-        date(2026, 9, 1), date(2026, 9, 2), today_utc=date(2026, 12, 26)
-    )
+    old = build_open_meteo_url(date(2026, 9, 1), date(2026, 9, 2), today_utc=date(2026, 12, 26))
     assert old.startswith(OPEN_METEO_ARCHIVE_URL)
 
 

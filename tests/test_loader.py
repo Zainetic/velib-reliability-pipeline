@@ -151,11 +151,19 @@ def test_incremental_load_idempotency_and_rebuild(tmp_path: Path) -> None:
     db_path = tmp_path / "velib.duckdb"
 
     _write_gz_snapshot(
-        raw_dir, "station_status", "2026-12-25", "20261225T201500Z", EPOCH_1,
+        raw_dir,
+        "station_status",
+        "2026-12-25",
+        "20261225T201500Z",
+        EPOCH_1,
         [_status_station(1001), _status_station(1002)],
     )
     _write_gz_snapshot(
-        raw_dir, "station_information", "2026-12-25", "20261225T201500Z", EPOCH_1,
+        raw_dir,
+        "station_information",
+        "2026-12-25",
+        "20261225T201500Z",
+        EPOCH_1,
         [_info_station(1001), _info_station(1002)],
     )
 
@@ -172,7 +180,11 @@ def test_incremental_load_idempotency_and_rebuild(tmp_path: Path) -> None:
 
     # Adding one new snapshot loads only the new file
     _write_gz_snapshot(
-        raw_dir, "station_status", "2026-12-25", "20261225T202000Z", EPOCH_2,
+        raw_dir,
+        "station_status",
+        "2026-12-25",
+        "20261225T202000Z",
+        EPOCH_2,
         [_status_station(1001, bikes=4, mech=2, ebike=2), _status_station(1002)],
     )
     third = load_raw_directory(raw_dir, db_path)
