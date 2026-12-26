@@ -10,21 +10,21 @@ from __future__ import annotations
 import logging
 import os
 import subprocess
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pendulum
 from airflow.sdk import dag, get_current_context, task
 
+from velib_pipeline.checks import run_quality_checks
+from velib_pipeline.config import Settings
 from velib_pipeline.extract_context import (
     extract_and_load_holidays,
     extract_and_load_weather,
 )
 from velib_pipeline.load_duckdb import (
     load_raw_directory,
-    reconcile_raw_counts,
     sync_s3_raw,
 )
 
@@ -102,9 +102,7 @@ def velib_reliability_pipeline() -> None:
             raw_local_dir=raw_dir,
         )
         years = sorted(
-            {target_day.year, target_day.year + 1}
-            if target_day.month == 12
-            else {target_day.year}
+            {target_day.year, target_day.year + 1} if target_day.month == 12 else {target_day.year}
         )
         holidays_res = extract_and_load_holidays(
             db_path=db_path,
@@ -146,35 +144,24 @@ def velib_reliability_pipeline() -> None:
 
     @task
     def verify_reconciliation(_dbt_status: str) -> dict[str, Any]:
-        db_path = Path(os.environ.get("DUCKDB_PATH", "/opt/airflow/project/data/velib.duckdb"))
-        with duckdb.connect(str(db_path), read_only=True) as con:
-            rec = reconcile_raw_counts(con)
-            raw_status_n = int(con.execute("SELECT COUNT(*) FROM raw.station_status").fetchone()[0])
-            fact_n = int(
-                con.execute("SELECT COUNT(*) FROM marts.fct_station_availability").fetchone()[0]
-            )
-            if raw_status_n != fact_n:
-                raise RuntimeError(
-                    f"Raw-to-fact mismatch: raw.station_status={raw_status_n} vs "
-                    f"marts.fct_station_availability={fact_n}"
-                )
-            gap_row = con.execute(
-                """
-                SELECT
-                    COUNT(*),
-                    SUM(CASE WHEN is_observed THEN 1 ELSE 0 END),
-                    SUM(CASE WHEN NOT is_observed THEN 1 ELSE 0 END)
-                FROM intermediate.int_expected_intervals
-                """
-            ).fetchone()
+        settings = Settings.from_env(load_dotenv_file=False)
+        target_day = _target_date()
+        db_path = Path(os.environ.get("DUCKDB_PATH", str(settings.duckdb_path)))
+        is_current_day = target_day >= datetime.now(tz=UTC).date()
 
-        summary = {
-            "reconciliation": rec,
-            "fact_row_count": fact_n,
-            "expected_slots": int(gap_row[0] or 0),
-            "observed_slots": int(gap_row[1] or 0),
-            "missing_slots": int(gap_row[2] or 0),
-        }
+        report = run_quality_checks(
+            db_path=db_path,
+            min_coverage_pct=settings.min_coverage_pct,
+            max_freshness_minutes=settings.max_freshness_minutes,
+            max_stale_station_pct=settings.max_stale_station_pct,
+            min_station_count=settings.min_station_count,
+            check_freshness=is_current_day,
+            fail_on_error=True,
+            sns_topic_arn=settings.alert_sns_topic_arn,
+            aws_profile=settings.aws_profile,
+            aws_region=settings.aws_region,
+        )
+        summary = report.to_dict()
         logger.info("Verification summary: %s", summary)
         return summary
 

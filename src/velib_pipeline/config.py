@@ -20,6 +20,10 @@ class Settings:
     duckdb_path: Path = Path("data/velib.duckdb")
     stale_threshold_minutes: int = 120
     min_coverage_pct: float = 0.80
+    max_freshness_minutes: int = 180
+    max_stale_station_pct: float = 0.15
+    min_station_count: int = 1000
+    alert_sns_topic_arn: str = ""
     rush_morning_start: str = "07:00"
     rush_morning_end: str = "10:00"
     rush_evening_start: str = "17:00"
@@ -40,9 +44,15 @@ class Settings:
             stale_threshold_minutes=int(
                 os.environ.get("STALE_THRESHOLD_MINUTES", str(cls.stale_threshold_minutes))
             ),
-            min_coverage_pct=float(
-                os.environ.get("MIN_COVERAGE_PCT", str(cls.min_coverage_pct))
+            min_coverage_pct=float(os.environ.get("MIN_COVERAGE_PCT", str(cls.min_coverage_pct))),
+            max_freshness_minutes=int(
+                os.environ.get("MAX_FRESHNESS_MINUTES", str(cls.max_freshness_minutes))
             ),
+            max_stale_station_pct=float(
+                os.environ.get("MAX_STALE_STATION_PCT", str(cls.max_stale_station_pct))
+            ),
+            min_station_count=int(os.environ.get("MIN_STATION_COUNT", str(cls.min_station_count))),
+            alert_sns_topic_arn=os.environ.get("ALERT_SNS_TOPIC_ARN", cls.alert_sns_topic_arn),
             rush_morning_start=os.environ.get("RUSH_MORNING_START", cls.rush_morning_start),
             rush_morning_end=os.environ.get("RUSH_MORNING_END", cls.rush_morning_end),
             rush_evening_start=os.environ.get("RUSH_EVENING_START", cls.rush_evening_start),
