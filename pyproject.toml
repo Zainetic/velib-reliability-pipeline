@@ -17,6 +17,7 @@ dependencies = [
 
 [project.scripts]
 velib-load = "velib_pipeline.load_duckdb:main"
+velib-extract-context = "velib_pipeline.extract_context:main"
 
 [dependency-groups]
 dev = [
