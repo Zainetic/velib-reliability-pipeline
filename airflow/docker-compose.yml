@@ -26,6 +26,7 @@ x-airflow-common:
     RAW_LOCAL_DIR: /opt/airflow/project/data/raw
     DBT_PROJECT_DIR: /opt/airflow/project/dbt
     DBT_PROFILES_DIR: /opt/airflow/project/dbt
+    DBT_EXECUTABLE: /opt/dbt-venv/bin/dbt
   volumes:
     - ./dags:/opt/airflow/dags
     - ./logs:/opt/airflow/logs
@@ -62,8 +63,9 @@ services:
       - -c
       - |
         mkdir -p /opt/airflow/logs /opt/airflow/dags
-        airflow db migrate
-        airflow pools set duckdb_single_writer 1 "Single-writer DuckDB lock"
+        /entrypoint airflow version
+        chown -R "${AIRFLOW_UID:-50000}:0" /opt/airflow/logs
+        /entrypoint airflow pools set duckdb_single_writer 1 "Single-writer DuckDB lock"
     environment:
       <<: *airflow-common-env
       _AIRFLOW_DB_MIGRATE: "true"

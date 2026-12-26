@@ -5,10 +5,16 @@ COPY --chown=airflow:0 src /opt/airflow/build_pkg/src
 
 USER airflow
 
+# Install pipeline runtime deps into Airflow's Python (avoids pydantic/click conflicts with dbt)
 RUN pip install --no-cache-dir \
     "boto3==1.45.8" \
-    "dbt-core==1.12.8" \
-    "dbt-duckdb==1.12.0" \
     "duckdb==2.0.1" \
     "python-dotenv==1.2.4" \
     && pip install --no-cache-dir --no-deps /opt/airflow/build_pkg
+
+# Isolate dbt-core + dbt-duckdb in its own venv for zero dependency conflicts
+RUN python -m venv /opt/dbt-venv \
+    && /opt/dbt-venv/bin/pip install --no-cache-dir \
+        "dbt-core==1.12.8" \
+        "dbt-duckdb==1.12.0" \
+        "duckdb==2.0.1"

@@ -124,8 +124,13 @@ def velib_reliability_pipeline() -> None:
         env = os.environ.copy()
         env["DUCKDB_PATH"] = duckdb_path
 
+        default_dbt = "/opt/dbt-venv/bin/dbt"
+        dbt_exec = os.environ.get("DBT_EXECUTABLE") or (
+            default_dbt if Path(default_dbt).exists() else "dbt"
+        )
+
         cmd = [
-            "dbt",
+            dbt_exec,
             "build",
             "--project-dir",
             dbt_project_dir,
