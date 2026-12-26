@@ -1,0 +1,147 @@
+// Weighted DAX measures for the Vélib’ Station Reliability Power BI dashboard.
+// Always use DIVIDE(SUM(...), SUM(...)) on additive counts — never average precomputed rates.
+
+// === Page 1: Network Overview KPIs (table: mart_overview_daily) ===
+Empty Rate (Total) =
+DIVIDE(
+    SUM(mart_overview_daily[empty_total_snapshots]),
+    SUM(mart_overview_daily[renting_snapshots])
+)
+
+Empty Rate (Mechanical) =
+DIVIDE(
+    SUM(mart_overview_daily[empty_mechanical_snapshots]),
+    SUM(mart_overview_daily[renting_snapshots])
+)
+
+Empty Rate (E-Bike) =
+DIVIDE(
+    SUM(mart_overview_daily[empty_ebike_snapshots]),
+    SUM(mart_overview_daily[renting_snapshots])
+)
+
+Full Rate =
+DIVIDE(
+    SUM(mart_overview_daily[full_snapshots]),
+    SUM(mart_overview_daily[returning_snapshots])
+)
+
+Unavailability Rate =
+DIVIDE(
+    SUM(mart_overview_daily[unavailable_snapshots]),
+    SUM(mart_overview_daily[operating_snapshots])
+)
+
+Interval Coverage % =
+DIVIDE(
+    SUM(mart_overview_daily[observed_slots]),
+    SUM(mart_overview_daily[expected_slots])
+)
+
+Installed Stale Rate % =
+DIVIDE(
+    SUM(mart_overview_daily[stale_installed_snapshots]),
+    SUM(mart_overview_daily[installed_snapshots])
+)
+
+Capacity Mismatch % =
+DIVIDE(
+    SUM(mart_overview_daily[capacity_mismatch_snapshots]),
+    SUM(mart_overview_daily[capacity_checked_snapshots])
+)
+
+// === Page 2: Station Ranking & Coverage Disclosures (table: mart_station_reliability) ===
+Eligible Stations Ranked =
+CALCULATE(
+    COUNTROWS(mart_station_reliability),
+    mart_station_reliability[is_eligible_for_ranking] = TRUE()
+)
+
+Excluded Stations (Total) =
+CALCULATE(
+    COUNTROWS(mart_station_reliability),
+    mart_station_reliability[is_eligible_for_ranking] = FALSE()
+)
+
+Excluded Stations (Not Operating) =
+CALCULATE(
+    COUNTROWS(mart_station_reliability),
+    mart_station_reliability[exclusion_reason] = "not_installed_or_operating"
+)
+
+Excluded Stations (Low Coverage) =
+CALCULATE(
+    COUNTROWS(mart_station_reliability),
+    mart_station_reliability[exclusion_reason] = "below_min_coverage"
+)
+
+Ranking Exclusion Disclosure Text =
+"Ranked: " & FORMAT([Eligible Stations Ranked], "#,##0")
+& " stations | Excluded: " & FORMAT([Excluded Stations (Total)], "#,##0")
+& " (" & FORMAT([Excluded Stations (Not Operating)], "#,##0") & " not installed/operating, "
+& FORMAT([Excluded Stations (Low Coverage)], "#,##0") & " below 80% coverage)."
+
+// === Page 3: Time-of-Day Weighted Rates (table: mart_hourly_patterns) ===
+Hourly Empty Rate (Total) =
+DIVIDE(
+    SUM(mart_hourly_patterns[empty_total_snapshots]),
+    SUM(mart_hourly_patterns[renting_snapshots])
+)
+
+Hourly Empty Rate (Mechanical) =
+DIVIDE(
+    SUM(mart_hourly_patterns[empty_mechanical_snapshots]),
+    SUM(mart_hourly_patterns[renting_snapshots])
+)
+
+Hourly Empty Rate (E-Bike) =
+DIVIDE(
+    SUM(mart_hourly_patterns[empty_ebike_snapshots]),
+    SUM(mart_hourly_patterns[renting_snapshots])
+)
+
+Hourly Full Rate =
+DIVIDE(
+    SUM(mart_hourly_patterns[full_snapshots]),
+    SUM(mart_hourly_patterns[returning_snapshots])
+)
+
+// === Page 4: Weather & Holiday Sample Sizes & Rates (table: mart_weather_holiday_hourly) ===
+Weather Empty Rate (Total) =
+DIVIDE(
+    SUM(mart_weather_holiday_hourly[empty_total_snapshots]),
+    SUM(mart_weather_holiday_hourly[renting_snapshots])
+)
+
+Weather Full Rate =
+DIVIDE(
+    SUM(mart_weather_holiday_hourly[full_snapshots]),
+    SUM(mart_weather_holiday_hourly[returning_snapshots])
+)
+
+Weather Hours Observed =
+COUNTROWS(mart_weather_holiday_hourly)
+
+Weather Operating Snapshots (n) =
+SUM(mart_weather_holiday_hourly[operating_snapshots])
+
+Holiday Days Observed =
+DISTINCTCOUNT(mart_weather_holiday_hourly[observed_date_paris])
+
+Association Caveat Note =
+"Weather findings reflect observational associations only (not causation). Sample size: "
+& FORMAT([Weather Hours Observed], "#,##0") & " hours across "
+& FORMAT([Holiday Days Observed], "#,##0") & " day(s)."
+
+// === Page 5: Coverage & Gap Timeline (table: mart_interval_timeline) ===
+Timeline Missing Slots =
+CALCULATE(
+    COUNTROWS(mart_interval_timeline),
+    mart_interval_timeline[is_observed] = FALSE()
+)
+
+Timeline Observed Slots =
+CALCULATE(
+    COUNTROWS(mart_interval_timeline),
+    mart_interval_timeline[is_observed] = TRUE()
+)
