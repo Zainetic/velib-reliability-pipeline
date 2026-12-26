@@ -18,6 +18,7 @@ class Settings:
     s3_bucket: str = ""
     raw_local_dir: Path = Path("data/raw")
     duckdb_path: Path = Path("data/velib.duckdb")
+    export_dir: Path = Path("data/exports")
     stale_threshold_minutes: int = 120
     min_coverage_pct: float = 0.80
     max_freshness_minutes: int = 180
@@ -41,6 +42,7 @@ class Settings:
             s3_bucket=os.environ.get("VELIB_S3_BUCKET", cls.s3_bucket),
             raw_local_dir=Path(os.environ.get("RAW_LOCAL_DIR", str(cls.raw_local_dir))),
             duckdb_path=Path(os.environ.get("DUCKDB_PATH", str(cls.duckdb_path))),
+            export_dir=Path(os.environ.get("EXPORT_DIR", str(cls.export_dir))),
             stale_threshold_minutes=int(
                 os.environ.get("STALE_THRESHOLD_MINUTES", str(cls.stale_threshold_minutes))
             ),

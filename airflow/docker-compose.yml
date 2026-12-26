@@ -24,6 +24,7 @@ x-airflow-common:
     VELIB_S3_BUCKET: ${VELIB_S3_BUCKET:-}
     DUCKDB_PATH: /opt/airflow/project/data/velib.duckdb
     RAW_LOCAL_DIR: /opt/airflow/project/data/raw
+    EXPORT_DIR: /opt/airflow/project/data/exports
     DBT_PROJECT_DIR: /opt/airflow/project/dbt
     DBT_PROFILES_DIR: /opt/airflow/project/dbt
     DBT_EXECUTABLE: /opt/dbt-venv/bin/dbt
