@@ -115,9 +115,7 @@ def discover_feed_urls(gbfs_raw: bytes) -> dict[str, str]:
     try:
         feeds_list = payload["data"]["en"]["feeds"]
     except (KeyError, TypeError) as exc:
-        raise SchemaValidationError(
-            "gbfs.json missing required path 'data.en.feeds'"
-        ) from exc
+        raise SchemaValidationError("gbfs.json missing required path 'data.en.feeds'") from exc
 
     if not isinstance(feeds_list, list) or not feeds_list:
         raise SchemaValidationError("gbfs.json 'data.en.feeds' must be a non-empty list")
@@ -135,9 +133,7 @@ def discover_feed_urls(gbfs_raw: bytes) -> dict[str, str]:
 
     missing = ALLOWED_FEEDS - feed_urls.keys()
     if missing:
-        raise SchemaValidationError(
-            f"gbfs.json missing required feeds: {sorted(missing)}"
-        )
+        raise SchemaValidationError(f"gbfs.json missing required feeds: {sorted(missing)}")
 
     return feed_urls
 
@@ -167,28 +163,22 @@ def validate_feed_payload(feed_name: str, raw_bytes: bytes) -> tuple[int, int]:
 
     stations = data.get("stations")
     if not isinstance(stations, list) or not stations:
-        raise SchemaValidationError(
-            f"{feed_name} 'data.stations' must be a non-empty list"
-        )
+        raise SchemaValidationError(f"{feed_name} 'data.stations' must be a non-empty list")
 
     required_keys = REQUIRED_KEYS_BY_FEED[feed_name]
     for idx, station in enumerate(stations):
         if not isinstance(station, dict):
-            raise SchemaValidationError(
-                f"{feed_name} station at index {idx} is not a JSON object"
-            )
+            raise SchemaValidationError(f"{feed_name} station at index {idx} is not a JSON object")
         missing_keys = required_keys - station.keys()
         if missing_keys:
             raise SchemaValidationError(
-                f"{feed_name} station at index {idx} missing required keys: "
-                f"{sorted(missing_keys)}"
+                f"{feed_name} station at index {idx} missing required keys: {sorted(missing_keys)}"
             )
         if feed_name == "station_status" and not isinstance(
             station["num_bikes_available_types"], list
         ):
             raise SchemaValidationError(
-                f"{feed_name} station at index {idx} has non-list "
-                "'num_bikes_available_types'"
+                f"{feed_name} station at index {idx} has non-list 'num_bikes_available_types'"
             )
 
     return last_updated, len(stations)

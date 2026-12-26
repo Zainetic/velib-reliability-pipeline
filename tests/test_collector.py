@@ -12,7 +12,9 @@ import pytest
 from collector import handler
 
 GBFS_URL = handler.DEFAULT_GBFS_URL
-STATUS_URL = "https://velib-metropole-opendata.smovengo.cloud/opendata/Velib_Metropole/station_status.json"
+STATUS_URL = (
+    "https://velib-metropole-opendata.smovengo.cloud/opendata/Velib_Metropole/station_status.json"
+)
 INFO_URL = "https://velib-metropole-opendata.smovengo.cloud/opendata/Velib_Metropole/station_information.json"
 SAMPLE_EPOCH = 1798229700  # 2026-12-25T20:15:00Z
 SAMPLE_NOW = datetime(2026, 12, 25, 20, 16, 0, tzinfo=UTC)
