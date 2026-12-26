@@ -96,3 +96,109 @@ models:
       - name: is_stale
         data_tests:
           - not_null
+
+  - name: mart_overview_daily
+    description: "Daily network reliability overview (Page 1) with additive counts and weighted rates."
+    columns:
+      - name: date_paris
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_paris
+      - name: day_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['public_holiday', 'weekend', 'school_holiday_weekday', 'normal_weekday']
+
+  - name: mart_station_reliability
+    description: "Station-level reliability ranking and map mart (Page 2) with explicit coverage exclusions."
+    columns:
+      - name: station_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_station')
+                field: station_id
+      - name: is_eligible_for_ranking
+        data_tests:
+          - not_null
+      - name: exclusion_reason
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['included', 'not_installed_or_operating', 'below_min_coverage']
+
+  - name: mart_hourly_patterns
+    description: "Hourly Europe/Paris empty/full patterns by day type and rush period (Page 3)."
+    columns:
+      - name: hourly_pattern_key
+        data_tests:
+          - unique
+          - not_null
+      - name: day_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['public_holiday', 'weekend', 'school_holiday_weekday', 'normal_weekday']
+      - name: rush_period
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['morning_rush', 'evening_rush', 'off_peak']
+
+  - name: mart_weather_holiday_hourly
+    description: "Hourly reliability joined with Paris Open-Meteo weather and holiday flags (Page 4)."
+    columns:
+      - name: observed_hour_utc
+        data_tests:
+          - unique
+          - not_null
+      - name: observed_date_paris
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_paris
+      - name: day_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['public_holiday', 'weekend', 'school_holiday_weekday', 'normal_weekday']
+
+  - name: mart_data_coverage_daily
+    description: "Daily interval coverage, staleness, and capacity-mismatch diagnostics (Page 5)."
+    columns:
+      - name: slot_date_paris
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_paris
+      - name: meets_min_coverage
+        data_tests:
+          - not_null
+
+  - name: mart_interval_timeline
+    description: "Explicit 5-minute UTC/Paris interval timeline showing observed slots and missing gaps (Page 5)."
+    columns:
+      - name: slot_utc
+        data_tests:
+          - unique
+          - not_null
+      - name: is_observed
+        data_tests:
+          - not_null

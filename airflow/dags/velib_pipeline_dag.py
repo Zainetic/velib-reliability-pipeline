@@ -19,6 +19,7 @@ from airflow.sdk import dag, get_current_context, task
 
 from velib_pipeline.checks import run_quality_checks
 from velib_pipeline.config import Settings
+from velib_pipeline.export_marts import export_marts_to_parquet
 from velib_pipeline.extract_context import (
     extract_and_load_holidays,
     extract_and_load_weather,
@@ -165,10 +166,20 @@ def velib_reliability_pipeline() -> None:
         logger.info("Verification summary: %s", summary)
         return summary
 
+    @task
+    def export_marts(_quality_summary: dict[str, Any]) -> dict[str, Any]:
+        settings = Settings.from_env(load_dotenv_file=False)
+        db_path = Path(os.environ.get("DUCKDB_PATH", str(settings.duckdb_path)))
+        export_dir = Path(os.environ.get("EXPORT_DIR", str(settings.export_dir)))
+        manifest = export_marts_to_parquet(db_path=db_path, export_dir=export_dir)
+        logger.info("Exported %d Parquet marts to %s", len(manifest["tables"]), export_dir)
+        return manifest
+
     loaded = sync_and_load_velib()
     context_done = extract_weather_and_holidays(loaded)
     dbt_done = dbt_build(context_done)
-    verify_reconciliation(dbt_done)
+    verified = verify_reconciliation(dbt_done)
+    export_marts(verified)
 
 
 velib_reliability_pipeline()

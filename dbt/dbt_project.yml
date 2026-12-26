@@ -17,6 +17,7 @@ clean-targets:
 
 vars:
   stale_threshold_minutes: 120
+  min_coverage_pct: 0.80
   rush_morning_start: "07:00"
   rush_morning_end: "10:00"
   rush_evening_start: "17:00"

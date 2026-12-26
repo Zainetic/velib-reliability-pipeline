@@ -22,6 +22,7 @@ def test_dag_file_parses_and_defines_expected_config_and_tasks() -> None:
         "extract_weather_and_holidays",
         "dbt_build",
         "verify_reconciliation",
+        "export_marts",
     }
     assert expected_tasks.issubset(func_names)
 
