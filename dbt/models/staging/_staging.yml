@@ -56,3 +56,50 @@ models:
       - name: capacity
         data_tests:
           - not_null
+
+  - name: stg_weather_hourly
+    description: "Cleaned hourly Paris weather observations with Europe/Paris timestamps and WMO categories."
+    columns:
+      - name: observed_hour_utc
+        data_tests:
+          - unique
+          - not_null
+      - name: observed_date_paris
+        data_tests:
+          - not_null
+      - name: is_precipitating
+        data_tests:
+          - not_null
+      - name: weather_category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['clear_or_cloudy', 'fog', 'drizzle_or_rain', 'snow', 'thunderstorm', 'other']
+
+  - name: stg_public_holidays
+    description: "Cleaned French metropolitan public holidays."
+    columns:
+      - name: holiday_date
+        data_tests:
+          - unique
+          - not_null
+      - name: holiday_name
+        data_tests:
+          - not_null
+
+  - name: stg_school_holidays
+    description: "Cleaned Paris (Zone C) school holiday periods with Europe/Paris half-open date bounds."
+    columns:
+      - name: school_year
+        data_tests:
+          - not_null
+      - name: holiday_name
+        data_tests:
+          - not_null
+      - name: start_date_paris
+        data_tests:
+          - not_null
+      - name: end_date_paris_exclusive
+        data_tests:
+          - not_null

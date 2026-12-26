@@ -38,3 +38,29 @@ sources:
           - name: station_id
             data_tests:
               - not_null
+
+      - name: weather_hourly
+        description: "Raw Open-Meteo hourly weather observations for Paris (CC-BY 4.0)."
+        columns:
+          - name: observed_hour_utc
+            data_tests:
+              - unique
+              - not_null
+
+      - name: public_holidays
+        description: "French metropolitan public holidays from calendrier.api.gouv.fr (Licence Ouverte)."
+        columns:
+          - name: holiday_date
+            data_tests:
+              - unique
+              - not_null
+
+      - name: school_holidays
+        description: "Paris (Zone C) school holidays from data.education.gouv.fr (Licence Ouverte)."
+        columns:
+          - name: start_date_paris
+            data_tests:
+              - not_null
+          - name: end_date_paris_exclusive
+            data_tests:
+              - not_null

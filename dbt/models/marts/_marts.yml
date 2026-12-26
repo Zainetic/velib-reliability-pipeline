@@ -25,7 +25,7 @@ models:
           - not_null
 
   - name: dim_date
-    description: "Calendar dimension in Europe/Paris including DST offset and transition day flags (holidays added in Phase 3)."
+    description: "Calendar dimension in Europe/Paris including DST transitions and French public / Paris Zone C school holidays."
     columns:
       - name: date_paris
         data_tests:
@@ -49,6 +49,18 @@ models:
       - name: is_dst_transition_day
         data_tests:
           - not_null
+      - name: is_public_holiday
+        data_tests:
+          - not_null
+      - name: is_paris_school_holiday
+        data_tests:
+          - not_null
+      - name: day_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['public_holiday', 'weekend', 'school_holiday_weekday', 'normal_weekday']
 
   - name: fct_station_availability
     description: "Core availability fact table at grain (station_id, feed_last_updated_utc). Preserves all raw observations; empty/full flags are NULL when station is not installed or not renting/returning."
